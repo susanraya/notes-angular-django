@@ -55,4 +55,27 @@ describe("notes-storage", () => {
     localStorage.setItem("notes-app:notes", "not json");
     expect(loadNotes()).toEqual([]);
   });
+
+  it("[AC-011] saves and loads a collection in the low thousands of notes intact", () => {
+    const notes = Array.from({ length: 2000 }, (_, i) =>
+      makeNote({ id: `note-${i}`, text: `Note ${i}` }),
+    );
+
+    saveNotes(notes);
+    const loaded = loadNotes();
+
+    expect(loaded).toHaveLength(2000);
+    expect(loaded).toEqual(notes);
+  });
+
+  it("[AC-007] a deleted note is no longer retrievable: saving the list without it removes it for good", () => {
+    const kept = makeNote({ id: "kept" });
+    const deleted = makeNote({ id: "deleted" });
+    saveNotes([kept, deleted]);
+
+    saveNotes([kept]);
+
+    expect(loadNotes()).toEqual([kept]);
+    expect(loadNotes().some((n) => n.id === "deleted")).toBe(false);
+  });
 });

@@ -63,7 +63,27 @@ const template = `
             <ui-icon name="Edit" class="h-4 w-4" aria-hidden="true"></ui-icon>
             Edit this note
           </button>
+          @if (!deleteConfirming()) {
+            <button uiButton variant="danger" class="gap-2" data-testid="delete-note-btn" (click)="requestDelete()">
+              <ui-icon name="Trash" class="h-4 w-4" aria-hidden="true"></ui-icon>
+              Delete this note
+            </button>
+          }
         </div>
+
+        @if (deleteConfirming()) {
+          <section class="mt-5 rounded-[12px] border p-5" data-testid="delete-confirm">
+            <p class="text-[14px]">Delete this note? This cannot be undone.</p>
+            <div class="mt-2.5 flex items-center gap-2">
+              <button uiButton variant="danger" data-testid="confirm-delete-btn" (click)="confirmDelete()">
+                Delete
+              </button>
+              <button uiButton variant="ghost" data-testid="cancel-delete-btn" (click)="cancelDelete()">
+                Cancel
+              </button>
+            </div>
+          </section>
+        }
       } @else {
         <form class="mt-5" data-testid="edit-form" (ngSubmit)="save()">
           <label uiLabel for="note-text-input">Note text</label>
@@ -113,6 +133,7 @@ export default class Screen extends ScreenBase {
   draft = signal("");
   saved = signal(false);
   blankAttempt = signal(false);
+  deleteConfirming = signal(false);
 
   note = computed(() => {
     const id = this.store.selectedId();
@@ -160,6 +181,24 @@ export default class Screen extends ScreenBase {
     const current = this.draft();
     const next = current.slice(0, start) + text + current.slice(end);
     this.draft.set(next);
+  }
+
+  // AC-008: delete is a two-step action, so a note is not lost by one accidental click.
+  requestDelete(): void {
+    this.deleteConfirming.set(true);
+  }
+
+  cancelDelete(): void {
+    this.deleteConfirming.set(false);
+  }
+
+  // AC-007: once confirmed, the note is removed from storage and the list, with no backup.
+  confirmDelete(): void {
+    const current = this.note();
+    if (!current) return;
+    this.store.deleteNote(current.id);
+    this.deleteConfirming.set(false);
+    this.navigate("notes");
   }
 
   save(): void {

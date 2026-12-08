@@ -4,6 +4,31 @@ import { loadNotes, saveNotes, type Note } from "@/lib/notes-storage";
 
 export type { Note };
 
+/** AC-013: the preview area's character budget before a note's text is truncated. */
+export const NOTE_PREVIEW_LIMIT = 140;
+
+/**
+ * AC-012/AC-013: a single-line, whitespace-collapsed preview of a note's text, cut
+ * short with an ellipsis once it is longer than the preview area. The full text is
+ * never altered in storage: it is still available in full by opening the note.
+ */
+export function previewOf(text: string, limit: number = NOTE_PREVIEW_LIMIT): string {
+  const normalized = text.trim().replace(/\s+/g, " ");
+  if (!normalized) return "";
+  if (normalized.length <= limit) return normalized;
+  return `${normalized.slice(0, limit).trimEnd()}…`;
+}
+
+/**
+ * AC-014: whether a note's text matches a search term, case-insensitively. A blank
+ * term matches every note, so callers can use it unconditionally.
+ */
+export function matchesSearch(text: string, term: string): boolean {
+  const normalized = term.trim().toLowerCase();
+  if (!normalized) return true;
+  return text.toLowerCase().includes(normalized);
+}
+
 /**
  * Holds every note for the lifetime of the app, and persists them through
  * notes-storage.ts: this browser's localStorage on this device, with no server
@@ -18,6 +43,21 @@ export class NotesStore {
   readonly notes = computed(() =>
     [...this.notesSignal()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
   );
+
+  /** AC-014/AC-015/AC-016: the current text typed into the search box, if any. */
+  readonly searchTerm = signal("");
+
+  /**
+   * AC-014: the notes list filtered by the search term, keeping the
+   * most-recently-edited-first order; AC-016: the full list when the term is cleared.
+   */
+  readonly filteredNotes = computed(() =>
+    this.notes().filter((n) => matchesSearch(n.text, this.searchTerm())),
+  );
+
+  setSearchTerm(term: string): void {
+    this.searchTerm.set(term);
+  }
 
   private persist(notes: Note[]): void {
     this.notesSignal.set(notes);

@@ -4,6 +4,32 @@
         "title": "notes angular django",
         "version": "1.0.0"
     },
-    "paths": {},
+    "paths": {
+        "/healthz": {
+            "get": {
+                "operationId": "get_healthz",
+                "description": "GET: Health/readiness check for the backend foundation so the deployment is verifiable. Returns no note data.",
+                "tags": [
+                    "healthz"
+                ],
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        }
+    },
     "components": {}
 }
