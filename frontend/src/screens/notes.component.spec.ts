@@ -357,6 +357,73 @@ describe("Notes screen", () => {
     expect(preview.textContent).not.toContain("…");
   });
 
+  it("[AC-014] filters the notes list by text match, keeping most-recently-edited-first order", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+    const store = TestBed.inject(NotesStore);
+
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const bread = store.addNote("Buy bread")!;
+    await wait();
+    const milk = store.addNote("Buy milk")!;
+    await wait();
+    store.addNote("Call the dentist")!;
+    await fixture.whenStable();
+
+    const search = fixture.nativeElement.querySelector('[data-testid="notes-search-input"]');
+    search.value = "buy";
+    search.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+
+    const items = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="notes-list"] li'),
+    ) as HTMLElement[];
+    const ids = items.map((li) => li.getAttribute("data-testid"));
+
+    expect(ids).toEqual([`note-item-${milk.id}`, `note-item-${bread.id}`]);
+  });
+
+  it("[AC-015] shows a clear no-results state when no note text matches the search term", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+    const store = TestBed.inject(NotesStore);
+    store.addNote("Buy bread")!;
+    await fixture.whenStable();
+
+    const search = fixture.nativeElement.querySelector('[data-testid="notes-search-input"]');
+    search.value = "nothing matches this";
+    search.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+
+    const noResults = fixture.nativeElement.querySelector('[data-testid="notes-no-results"]');
+    expect(noResults).toBeTruthy();
+    expect(noResults.textContent).toContain("No notes match your search");
+    expect(fixture.nativeElement.querySelector('[data-testid="notes-list"] li')).toBeFalsy();
+  });
+
+  it("[AC-016] clearing the search term shows the full notes list again", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+    const store = TestBed.inject(NotesStore);
+    store.addNote("Buy bread")!;
+    store.addNote("Call the dentist")!;
+    await fixture.whenStable();
+
+    const search = fixture.nativeElement.querySelector('[data-testid="notes-search-input"]');
+    search.value = "bread";
+    search.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="notes-list"] li').length).toBe(1);
+
+    search.value = "";
+    search.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="notes-list"] li').length).toBe(2);
+    expect(fixture.nativeElement.querySelector('[data-testid="notes-no-results"]')).toBeFalsy();
+  });
+
   it("[AC-027] shows no payment, subscription or billing prompt while creating, viewing or searching notes", async () => {
     const fixture = setup();
     await fixture.whenStable();

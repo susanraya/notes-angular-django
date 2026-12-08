@@ -78,6 +78,22 @@ const template = `
 
     <h2 class="sr-only">Your notes</h2>
 
+    @if (notes().length > 0) {
+      <div class="mt-5">
+        <label uiLabel for="notes-search">Search notes</label>
+        <input
+          uiInput
+          id="notes-search"
+          type="search"
+          data-testid="notes-search-input"
+          placeholder="Search notes"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="onSearchChange($event)"
+          class="mt-1 w-full"
+        />
+      </div>
+    }
+
     <div class="mt-5" data-testid="notes-list">
       @if (notes().length === 0) {
         <ui-empty
@@ -90,9 +106,16 @@ const template = `
             <span>Write your first note</span>
           </button>
         </ui-empty>
+      } @else if (filteredNotes().length === 0) {
+        <ui-empty
+          data-testid="notes-no-results"
+          title="No notes match your search"
+          description="Try a different word, or clear the search to see every note."
+        >
+        </ui-empty>
       } @else {
         <ul class="rounded-[12px] border">
-          @for (item of notes(); track item.id) {
+          @for (item of filteredNotes(); track item.id) {
             <li [attr.data-testid]="'note-item-' + item.id" class="flex items-center gap-2 px-5 py-2.5">
               <button type="button" class="flex min-w-0 flex-1 items-start gap-2.5 text-left" (click)="openNote(item.id)">
                 <span class="min-w-0 flex-1">
@@ -170,6 +193,8 @@ export default class Screen extends ScreenBase {
   private readonly store = inject(NotesStore);
 
   notes = computed(() => this.store.notes());
+  searchTerm = computed(() => this.store.searchTerm());
+  filteredNotes = computed(() => this.store.filteredNotes());
 
   draft = signal("");
   composerOpen = signal(false);
@@ -213,6 +238,11 @@ export default class Screen extends ScreenBase {
 
   onDraftChange(value: string): void {
     this.draft.set(value);
+  }
+
+  // AC-014/AC-016: filters the list by text match, and restores the full list once cleared.
+  onSearchChange(value: string): void {
+    this.store.setSearchTerm(value);
   }
 
   // AC-003: only plain text is retained, even if the clipboard carries HTML or an image.

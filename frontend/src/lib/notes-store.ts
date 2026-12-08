@@ -20,6 +20,16 @@ export function previewOf(text: string, limit: number = NOTE_PREVIEW_LIMIT): str
 }
 
 /**
+ * AC-014: whether a note's text matches a search term, case-insensitively. A blank
+ * term matches every note, so callers can use it unconditionally.
+ */
+export function matchesSearch(text: string, term: string): boolean {
+  const normalized = term.trim().toLowerCase();
+  if (!normalized) return true;
+  return text.toLowerCase().includes(normalized);
+}
+
+/**
  * Holds every note for the lifetime of the app, and persists them through
  * notes-storage.ts: this browser's localStorage on this device, with no server
  * involved (US-008, AC-017, AC-018, AC-019). Shared between the Notes list and the
@@ -33,6 +43,21 @@ export class NotesStore {
   readonly notes = computed(() =>
     [...this.notesSignal()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
   );
+
+  /** AC-014/AC-015/AC-016: the current text typed into the search box, if any. */
+  readonly searchTerm = signal("");
+
+  /**
+   * AC-014: the notes list filtered by the search term, keeping the
+   * most-recently-edited-first order; AC-016: the full list when the term is cleared.
+   */
+  readonly filteredNotes = computed(() =>
+    this.notes().filter((n) => matchesSearch(n.text, this.searchTerm())),
+  );
+
+  setSearchTerm(term: string): void {
+    this.searchTerm.set(term);
+  }
 
   private persist(notes: Note[]): void {
     this.notesSignal.set(notes);
