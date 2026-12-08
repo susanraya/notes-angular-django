@@ -1,5 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
+import { vi } from "vitest";
 
 import { routes } from "@/app.component";
 import { NotesStore } from "@/lib/notes-store";
@@ -170,6 +171,89 @@ describe("Note detail screen", () => {
     expect(fixture.nativeElement.querySelector('[data-testid="note-text"]').textContent).toContain(
       "Pick up the keys",
     );
+  });
+
+  it("[AC-005] stores the updated text and shows it when the note is viewed again", async () => {
+    const store = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    const note = store.addNote("Original text")!;
+    store.select(note.id);
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="edit-note-btn"]').click();
+    await fixture.whenStable();
+
+    const textarea = fixture.nativeElement.querySelector(
+      '[data-testid="note-text-input"]',
+    ) as HTMLTextAreaElement;
+    textarea.value = "Updated text";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="save-changes-btn"]').click();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="note-text"]').textContent).toContain(
+      "Updated text",
+    );
+
+    // Viewing the note again: a fresh injector, reading the same browser's storage.
+    TestBed.resetTestingModule();
+    const reopenedStore = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    reopenedStore.select(note.id);
+
+    const reopened = TestBed.createComponent(Screen);
+    await reopened.whenStable();
+
+    expect(reopened.nativeElement.querySelector('[data-testid="note-text"]').textContent).toContain(
+      "Updated text",
+    );
+  });
+
+  it("[AC-006] updates the note's last-edited time when an edit is saved", async () => {
+    const store = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    const note = store.addNote("Original text")!;
+    const originalUpdatedAt = note.updatedAt;
+    store.select(note.id);
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="edit-note-btn"]').click();
+    await fixture.whenStable();
+
+    vi.setSystemTime(new Date(Date.now() + 60_000));
+
+    const textarea = fixture.nativeElement.querySelector(
+      '[data-testid="note-text-input"]',
+    ) as HTMLTextAreaElement;
+    textarea.value = "Updated text";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="save-changes-btn"]').click();
+    await fixture.whenStable();
+
+    const updated = store.getNote(note.id)!;
+    expect(updated.updatedAt).not.toBe(originalUpdatedAt);
+    expect(new Date(updated.updatedAt).getTime()).toBeGreaterThan(
+      new Date(originalUpdatedAt).getTime(),
+    );
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="note-updated-at"]').textContent,
+    ).toContain(new Date(updated.updatedAt).toLocaleString());
+
+    vi.useRealTimers();
   });
 
   it("[AC-027] shows no payment, subscription or billing prompt while viewing, editing or deleting a note", async () => {
