@@ -37,6 +37,25 @@ describe("Note detail screen", () => {
     );
   });
 
+  it("[AC-004] shows the note's last-edited time along with its full text", async () => {
+    const store = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    const note = store.addNote("Pick up the keys\nFrom Elin, flat 3B")!;
+    store.select(note.id);
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    const updatedAt = fixture.nativeElement.querySelector('[data-testid="note-updated-at"]');
+    expect(updatedAt).toBeTruthy();
+    expect(updatedAt.textContent).toContain(new Date(note.updatedAt).toLocaleString());
+    expect(fixture.nativeElement.querySelector('[data-testid="note-text"]').textContent).toContain(
+      "From Elin, flat 3B",
+    );
+  });
+
   it("[AC-002] declines to save an empty edit, shows a message, and stays in the editor", async () => {
     const store = TestBed.configureTestingModule({
       imports: [Screen],

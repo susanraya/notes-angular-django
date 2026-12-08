@@ -31,6 +31,9 @@ const template = `
     } @else {
       <header class="mt-5">
         <h1 class="text-[20px] font-semibold leading-[1.4]" data-testid="note-heading">{{ heading() }}</h1>
+        <p class="mt-1 text-[12px]" data-testid="note-updated-at" [style.color]="brand.neutralColor">
+          Last edited {{ lastEditedLabel() }}
+        </p>
       </header>
 
       @if (saved()) {
@@ -121,6 +124,13 @@ export default class Screen extends ScreenBase {
     if (!current) return "";
     const firstLine = current.text.split("\n").find((l) => l.trim().length > 0);
     return firstLine ? firstLine.trim() : "Note with no text";
+  });
+
+  // AC-004: the note's last-edited time, shown next to its full text when it is opened.
+  lastEditedLabel = computed(() => {
+    const current = this.note();
+    if (!current) return "";
+    return new Date(current.updatedAt).toLocaleString();
   });
 
   startEdit(): void {
