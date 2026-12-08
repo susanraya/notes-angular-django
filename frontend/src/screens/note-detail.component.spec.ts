@@ -1,0 +1,105 @@
+import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+
+import { routes } from "@/app.component";
+import { NotesStore } from "@/lib/notes-store";
+import Screen from "./note-detail.component";
+
+describe("Note detail screen", () => {
+  function setup() {
+    TestBed.configureTestingModule({ imports: [Screen], providers: [provideRouter(routes)] });
+    const fixture = TestBed.createComponent(Screen);
+    return fixture;
+  }
+
+  it("[AC-001] shows a not-open message when no note is selected", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('[data-testid="note-not-found"]')).toBeTruthy();
+  });
+
+  it("[AC-001] shows the selected note's text", async () => {
+    const store = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    const note = store.addNote("Pick up the keys\nFrom Elin, flat 3B")!;
+    store.select(note.id);
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="note-heading"]').textContent,
+    ).toContain("Pick up the keys");
+    expect(fixture.nativeElement.querySelector('[data-testid="note-text"]').textContent).toContain(
+      "From Elin, flat 3B",
+    );
+  });
+
+  it("[AC-002] declines to save an empty edit, shows a message, and stays in the editor", async () => {
+    const store = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    const note = store.addNote("Original text")!;
+    store.select(note.id);
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="edit-note-btn"]').click();
+    await fixture.whenStable();
+
+    const textarea = fixture.nativeElement.querySelector(
+      '[data-testid="note-text-input"]',
+    ) as HTMLTextAreaElement;
+    textarea.value = "   ";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="save-changes-btn"]').click();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="blank-note-message"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="edit-form"]')).toBeTruthy();
+    expect(store.getNote(note.id)!.text).toBe("Original text");
+  });
+
+  it("[AC-003] pasting rich clipboard content inserts only its plain text into the edit draft", async () => {
+    const store = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    const note = store.addNote("Original text")!;
+    store.select(note.id);
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="edit-note-btn"]').click();
+    await fixture.whenStable();
+
+    const textarea = fixture.nativeElement.querySelector(
+      '[data-testid="note-text-input"]',
+    ) as HTMLTextAreaElement;
+    textarea.value = "";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    textarea.setSelectionRange(0, 0);
+    const pasteEvent = new Event("paste", { cancelable: true }) as ClipboardEvent & {
+      clipboardData: DataTransfer;
+    };
+    Object.defineProperty(pasteEvent, "clipboardData", {
+      value: { getData: (type: string) => (type === "text/plain" ? "plain words" : "<b>bold</b>") },
+    });
+    Object.defineProperty(pasteEvent, "target", { value: textarea });
+    textarea.dispatchEvent(pasteEvent);
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="save-changes-btn"]').click();
+    await fixture.whenStable();
+
+    expect(store.getNote(note.id)!.text).toBe("plain words");
+  });
+});
