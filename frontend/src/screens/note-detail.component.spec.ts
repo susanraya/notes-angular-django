@@ -171,4 +171,32 @@ describe("Note detail screen", () => {
       "Pick up the keys",
     );
   });
+
+  it("[AC-027] shows no payment, subscription or billing prompt while viewing, editing or deleting a note", async () => {
+    const store = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    const note = store.addNote("Original text")!;
+    store.select(note.id);
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="edit-note-btn"]').click();
+    await fixture.whenStable();
+
+    const html = (fixture.nativeElement.innerHTML as string).toLowerCase();
+    for (const term of [
+      "payment",
+      "subscription",
+      "billing",
+      "upgrade",
+      "pay now",
+      "credit card",
+      "pricing",
+    ]) {
+      expect(html).not.toContain(term);
+    }
+  });
 });

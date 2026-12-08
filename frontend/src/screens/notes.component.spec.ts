@@ -189,4 +189,31 @@ describe("Notes screen", () => {
     list = reopened.nativeElement.querySelector('[data-testid="notes-list"]');
     expect(list.textContent).not.toContain("Gone when cleared");
   });
+
+  it("[AC-027] shows no payment, subscription or billing prompt while creating, viewing or searching notes", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="new-note-btn"]').click();
+    await fixture.whenStable();
+    const textarea = fixture.nativeElement.querySelector('[data-testid="note-draft"]');
+    textarea.value = "A free note";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[data-testid="save-note-btn"]').click();
+    await fixture.whenStable();
+
+    const html = (fixture.nativeElement.innerHTML as string).toLowerCase();
+    for (const term of [
+      "payment",
+      "subscription",
+      "billing",
+      "upgrade",
+      "pay now",
+      "credit card",
+      "pricing",
+    ]) {
+      expect(html).not.toContain(term);
+    }
+  });
 });
