@@ -247,6 +247,73 @@ describe("Notes screen", () => {
     expect(stored.some((n: { id: string }) => n.id === note.id)).toBe(false);
   });
 
+  it("[AC-009] shows notes ordered most-recently-edited first", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+    const store = TestBed.inject(NotesStore);
+
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+    const oldest = store.addNote("Oldest note")!;
+    await wait();
+    store.updateNote(oldest.id, "Oldest note, still oldest");
+    await wait();
+    const middle = store.addNote("Middle note")!;
+    await wait();
+    const newest = store.addNote("Newest note")!;
+    await fixture.whenStable();
+
+    const items = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="notes-list"] li'),
+    ) as HTMLElement[];
+    const ids = items.map((li) => li.getAttribute("data-testid"));
+
+    expect(ids).toEqual([
+      `note-item-${newest.id}`,
+      `note-item-${middle.id}`,
+      `note-item-${oldest.id}`,
+    ]);
+  });
+
+  it("[AC-010] shows an empty state inviting me to create my first note when there are no saved notes", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    const empty = fixture.nativeElement.querySelector('[data-testid="notes-empty"]');
+    expect(empty).toBeTruthy();
+
+    const invite = fixture.nativeElement.querySelector('[data-testid="write-first-note-btn"]');
+    expect(invite).toBeTruthy();
+    expect(empty.textContent).toContain("Nothing written down yet");
+
+    invite.click();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="composer"]')).toBeTruthy();
+  });
+
+  it("[AC-011] loads and renders a collection in the low thousands of notes, most-recently-edited first", async () => {
+    const store = (() => {
+      TestBed.configureTestingModule({ imports: [Screen], providers: [provideRouter(routes)] });
+      return TestBed.inject(NotesStore);
+    })();
+
+    const count = 1500;
+    for (let i = 0; i < count; i++) {
+      store.addNote(`Note number ${i}`);
+    }
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    expect(store.notes()).toHaveLength(count);
+    const list = fixture.nativeElement.querySelector('[data-testid="notes-list"]');
+    expect(list.querySelectorAll("li").length).toBe(count);
+    // Most recently added note (highest index) sorts first.
+    expect(store.notes()[0].text).toBe(`Note number ${count - 1}`);
+    expect(list.querySelector("li").textContent).toContain(`Note number ${count - 1}`);
+  });
+
   it("[AC-027] shows no payment, subscription or billing prompt while creating, viewing or searching notes", async () => {
     const fixture = setup();
     await fixture.whenStable();
