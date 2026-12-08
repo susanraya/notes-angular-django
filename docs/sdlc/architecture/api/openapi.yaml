@@ -2,6 +2,37 @@
 openapi: 3.1.0
 info:
   title: notes angular django
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /healthz:
+    get:
+      summary: Health/readiness check for the backend foundation so the deployment
+        is verifiable. Returns no note data.
+      description: Health/readiness check for the backend foundation so the deployment
+        is verifiable. Returns no note data.
+      operationId: get_healthz
+      parameters: []
+      responses:
+        '200':
+          description: '200 {"status": "ok"}'
+components:
+  schemas:
+    note:
+      type: object
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - text
+      - created_at
+      - updated_at
