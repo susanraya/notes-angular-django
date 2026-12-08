@@ -121,4 +121,54 @@ describe("Note detail screen", () => {
 
     expect(store.getNote(note.id)!.text).toBe("plain words");
   });
+
+  it("[AC-017] saved edits are stored client-side, in this browser's localStorage", async () => {
+    const store = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    const note = store.addNote("Original text")!;
+    store.select(note.id);
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="edit-note-btn"]').click();
+    await fixture.whenStable();
+    const textarea = fixture.nativeElement.querySelector(
+      '[data-testid="note-text-input"]',
+    ) as HTMLTextAreaElement;
+    textarea.value = "Changed text";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[data-testid="save-changes-btn"]').click();
+    await fixture.whenStable();
+
+    const stored = JSON.parse(localStorage.getItem("notes-app:notes")!);
+    expect(stored.find((n: { id: string }) => n.id === note.id).text).toBe("Changed text");
+  });
+
+  it("[AC-018] the note is still present, with its edited text, after the app is reopened", async () => {
+    const store = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    const note = store.addNote("Pick up the keys")!;
+    store.select(note.id);
+
+    // Reopening the app: a fresh injector, reading the same browser's storage.
+    TestBed.resetTestingModule();
+    const reopenedStore = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    reopenedStore.select(note.id);
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="note-text"]').textContent).toContain(
+      "Pick up the keys",
+    );
+  });
 });

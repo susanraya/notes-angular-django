@@ -102,4 +102,48 @@ describe("Notes screen", () => {
     expect(store.selectedId()).toBe(note.id);
     expect(TestBed.inject(Router).url).toBe("/note-detail");
   });
+
+  it("[AC-018] a saved note is still present after the app is reopened", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="new-note-btn"]').click();
+    await fixture.whenStable();
+    const textarea = fixture.nativeElement.querySelector('[data-testid="note-draft"]');
+    textarea.value = "Renew the passport";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[data-testid="save-note-btn"]').click();
+    await fixture.whenStable();
+
+    // Reopening the app: a fresh injector, reading the same browser's storage.
+    TestBed.resetTestingModule();
+    const reopened = setup();
+    await reopened.whenStable();
+
+    const list = reopened.nativeElement.querySelector('[data-testid="notes-list"]');
+    expect(list.textContent).toContain("Renew the passport");
+  });
+
+  it("[AC-019] a different browser/device, with nothing in its own storage, shows no notes", async () => {
+    localStorage.setItem(
+      "notes-app:notes",
+      JSON.stringify([
+        {
+          id: crypto.randomUUID(),
+          text: "Only on the other device",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ]),
+    );
+    // This device/browser has its own, empty storage: simulate that by clearing it,
+    // which is what a different browser or device would see.
+    localStorage.clear();
+
+    const fixture = setup();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="notes-empty"]')).toBeTruthy();
+  });
 });
