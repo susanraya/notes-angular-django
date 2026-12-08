@@ -146,4 +146,47 @@ describe("Notes screen", () => {
 
     expect(fixture.nativeElement.querySelector('[data-testid="notes-empty"]')).toBeTruthy();
   });
+
+  it("[AC-022] offers no backup, export or import controls anywhere on the screen", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    const text = (fixture.nativeElement.textContent as string).toLowerCase();
+    expect(text).not.toContain("backup");
+    expect(text).not.toContain("export");
+    expect(text).not.toContain("import");
+
+    const html = (fixture.nativeElement.innerHTML as string).toLowerCase();
+    expect(html).not.toContain("backup");
+    expect(html).not.toContain("export");
+    expect(html).not.toContain("import");
+  });
+
+  it("[AC-023] clearing the browser's storage loses a previously saved note with no way to recover it", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="new-note-btn"]').click();
+    await fixture.whenStable();
+    const textarea = fixture.nativeElement.querySelector('[data-testid="note-draft"]');
+    textarea.value = "Gone when cleared";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[data-testid="save-note-btn"]').click();
+    await fixture.whenStable();
+
+    let list = fixture.nativeElement.querySelector('[data-testid="notes-list"]');
+    expect(list.textContent).toContain("Gone when cleared");
+
+    // Simulate clearing the browser's data: nothing recovers the note afterwards.
+    localStorage.clear();
+
+    TestBed.resetTestingModule();
+    const reopened = setup();
+    await reopened.whenStable();
+
+    expect(reopened.nativeElement.querySelector('[data-testid="notes-empty"]')).toBeTruthy();
+    list = reopened.nativeElement.querySelector('[data-testid="notes-list"]');
+    expect(list.textContent).not.toContain("Gone when cleared");
+  });
 });
