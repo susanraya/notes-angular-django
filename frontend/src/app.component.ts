@@ -51,12 +51,15 @@ export class AppShellComponent {
   }
 }
 
-// Screens shown before sign-in, or hidden from the menu, are routed outside it.
+// US-009: the app has no login, account creation or authentication step of any kind, so
+// it boots straight into the Notes screen. Every path, including the very first load,
+// lands in the app shell with no gate in front of it.
 export const routes: Routes = [
   {
     path: "",
     component: AppShellComponent,
     children: [
+      { path: "", pathMatch: "full", redirectTo: "notes" },
       { path: "notes", component: NotesScreen },
       { path: "note-detail", component: NoteDetailScreen },
     ],

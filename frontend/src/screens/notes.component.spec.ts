@@ -1,0 +1,219 @@
+import { TestBed } from "@angular/core/testing";
+import { Router, provideRouter } from "@angular/router";
+
+import { routes } from "@/app.component";
+import { NotesStore } from "@/lib/notes-store";
+import Screen from "./notes.component";
+
+describe("Notes screen", () => {
+  function setup() {
+    TestBed.configureTestingModule({ imports: [Screen], providers: [provideRouter(routes)] });
+    const fixture = TestBed.createComponent(Screen);
+    return fixture;
+  }
+
+  it("[AC-001] shows the empty state when there are no notes yet", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+    const empty = fixture.nativeElement.querySelector('[data-testid="notes-empty"]');
+    expect(empty).toBeTruthy();
+  });
+
+  it("[AC-001] saves a plain-text note and it appears at the top of the notes list", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="new-note-btn"]').click();
+    await fixture.whenStable();
+
+    const textarea = fixture.nativeElement.querySelector('[data-testid="note-draft"]');
+    textarea.value = "Buy milk";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="save-note-btn"]').click();
+    await fixture.whenStable();
+
+    const list = fixture.nativeElement.querySelector('[data-testid="notes-list"]');
+    expect(list.textContent).toContain("Buy milk");
+    expect(fixture.nativeElement.querySelector('[data-testid="saved-message"]')).toBeTruthy();
+  });
+
+  it("[AC-002] declines to save an empty note, shows a message, and keeps the composer open", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="new-note-btn"]').click();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="save-note-btn"]').click();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="blank-note-message"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="composer"]')).toBeTruthy();
+  });
+
+  it("[AC-003] pasting rich clipboard content inserts only its plain text into the draft", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="new-note-btn"]').click();
+    await fixture.whenStable();
+
+    const textarea = fixture.nativeElement.querySelector(
+      '[data-testid="note-draft"]',
+    ) as HTMLTextAreaElement;
+    const pasteEvent = new Event("paste", { cancelable: true }) as ClipboardEvent & {
+      clipboardData: DataTransfer;
+    };
+    Object.defineProperty(pasteEvent, "clipboardData", {
+      value: { getData: (type: string) => (type === "text/plain" ? "plain words" : "<b>bold</b>") },
+    });
+    Object.defineProperty(pasteEvent, "target", { value: textarea });
+    textarea.dispatchEvent(pasteEvent);
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="save-note-btn"]').click();
+    await fixture.whenStable();
+
+    const list = fixture.nativeElement.querySelector('[data-testid="notes-list"]');
+    expect(list.textContent).toContain("plain words");
+    expect(list.innerHTML).not.toContain("<b>");
+  });
+
+  it("[AC-001] opens a note and selects it in the shared store", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="new-note-btn"]').click();
+    await fixture.whenStable();
+    const textarea = fixture.nativeElement.querySelector('[data-testid="note-draft"]');
+    textarea.value = "Call the dentist";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[data-testid="save-note-btn"]').click();
+    await fixture.whenStable();
+
+    const store = TestBed.inject(NotesStore);
+    const [note] = store.notes();
+    fixture.nativeElement.querySelector(`[data-testid="note-item-${note.id}"] button`).click();
+    await fixture.whenStable();
+
+    expect(store.selectedId()).toBe(note.id);
+    expect(TestBed.inject(Router).url).toBe("/note-detail");
+  });
+
+  it("[AC-018] a saved note is still present after the app is reopened", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="new-note-btn"]').click();
+    await fixture.whenStable();
+    const textarea = fixture.nativeElement.querySelector('[data-testid="note-draft"]');
+    textarea.value = "Renew the passport";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[data-testid="save-note-btn"]').click();
+    await fixture.whenStable();
+
+    // Reopening the app: a fresh injector, reading the same browser's storage.
+    TestBed.resetTestingModule();
+    const reopened = setup();
+    await reopened.whenStable();
+
+    const list = reopened.nativeElement.querySelector('[data-testid="notes-list"]');
+    expect(list.textContent).toContain("Renew the passport");
+  });
+
+  it("[AC-019] a different browser/device, with nothing in its own storage, shows no notes", async () => {
+    localStorage.setItem(
+      "notes-app:notes",
+      JSON.stringify([
+        {
+          id: crypto.randomUUID(),
+          text: "Only on the other device",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ]),
+    );
+    // This device/browser has its own, empty storage: simulate that by clearing it,
+    // which is what a different browser or device would see.
+    localStorage.clear();
+
+    const fixture = setup();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="notes-empty"]')).toBeTruthy();
+  });
+
+  it("[AC-022] offers no backup, export or import controls anywhere on the screen", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    const text = (fixture.nativeElement.textContent as string).toLowerCase();
+    expect(text).not.toContain("backup");
+    expect(text).not.toContain("export");
+    expect(text).not.toContain("import");
+
+    const html = (fixture.nativeElement.innerHTML as string).toLowerCase();
+    expect(html).not.toContain("backup");
+    expect(html).not.toContain("export");
+    expect(html).not.toContain("import");
+  });
+
+  it("[AC-023] clearing the browser's storage loses a previously saved note with no way to recover it", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="new-note-btn"]').click();
+    await fixture.whenStable();
+    const textarea = fixture.nativeElement.querySelector('[data-testid="note-draft"]');
+    textarea.value = "Gone when cleared";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[data-testid="save-note-btn"]').click();
+    await fixture.whenStable();
+
+    let list = fixture.nativeElement.querySelector('[data-testid="notes-list"]');
+    expect(list.textContent).toContain("Gone when cleared");
+
+    // Simulate clearing the browser's data: nothing recovers the note afterwards.
+    localStorage.clear();
+
+    TestBed.resetTestingModule();
+    const reopened = setup();
+    await reopened.whenStable();
+
+    expect(reopened.nativeElement.querySelector('[data-testid="notes-empty"]')).toBeTruthy();
+    list = reopened.nativeElement.querySelector('[data-testid="notes-list"]');
+    expect(list.textContent).not.toContain("Gone when cleared");
+  });
+
+  it("[AC-027] shows no payment, subscription or billing prompt while creating, viewing or searching notes", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="new-note-btn"]').click();
+    await fixture.whenStable();
+    const textarea = fixture.nativeElement.querySelector('[data-testid="note-draft"]');
+    textarea.value = "A free note";
+    textarea.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[data-testid="save-note-btn"]').click();
+    await fixture.whenStable();
+
+    const html = (fixture.nativeElement.innerHTML as string).toLowerCase();
+    for (const term of [
+      "payment",
+      "subscription",
+      "billing",
+      "upgrade",
+      "pay now",
+      "credit card",
+      "pricing",
+    ]) {
+      expect(html).not.toContain(term);
+    }
+  });
+});

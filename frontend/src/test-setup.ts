@@ -8,3 +8,9 @@ import "@testing-library/jest-dom/vitest";
 import { setupTestBed } from "@analogjs/vitest-angular/setup-testbed";
 
 setupTestBed({ zoneless: true });
+
+// Notes are persisted to localStorage (US-008); clear it before every test so one
+// test's saved notes never leak into the next.
+beforeEach(() => {
+  localStorage.clear();
+});
