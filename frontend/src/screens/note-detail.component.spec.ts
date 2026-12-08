@@ -256,6 +256,68 @@ describe("Note detail screen", () => {
     vi.useRealTimers();
   });
 
+  it("[AC-008] asks for confirmation before deleting, and does nothing to the note until confirmed", async () => {
+    const store = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    const note = store.addNote("Keep me for now")!;
+    store.select(note.id);
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="delete-confirm"]')).toBeFalsy();
+
+    fixture.nativeElement.querySelector('[data-testid="delete-note-btn"]').click();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="delete-confirm"]')).toBeTruthy();
+    expect(store.getNote(note.id)).toBeTruthy();
+  });
+
+  it("[AC-008] cancelling the delete confirmation leaves the note untouched", async () => {
+    const store = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    const note = store.addNote("Keep me for now")!;
+    store.select(note.id);
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="delete-note-btn"]').click();
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[data-testid="cancel-delete-btn"]').click();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="delete-confirm"]')).toBeFalsy();
+    expect(store.getNote(note.id)!.text).toBe("Keep me for now");
+  });
+
+  it("[AC-007] confirming the delete removes the note from storage and the list, with no way to get it back", async () => {
+    const store = TestBed.configureTestingModule({
+      imports: [Screen],
+      providers: [provideRouter(routes)],
+    }).inject(NotesStore);
+    const note = store.addNote("Gone for good")!;
+    store.select(note.id);
+
+    const fixture = TestBed.createComponent(Screen);
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('[data-testid="delete-note-btn"]').click();
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[data-testid="confirm-delete-btn"]').click();
+    await fixture.whenStable();
+
+    expect(store.getNote(note.id)).toBeUndefined();
+    expect(store.notes().some((n) => n.id === note.id)).toBe(false);
+    const stored = JSON.parse(localStorage.getItem("notes-app:notes")!);
+    expect(stored.some((n: { id: string }) => n.id === note.id)).toBe(false);
+  });
+
   it("[AC-027] shows no payment, subscription or billing prompt while viewing, editing or deleting a note", async () => {
     const store = TestBed.configureTestingModule({
       imports: [Screen],

@@ -93,12 +93,51 @@ const template = `
       } @else {
         <ul class="rounded-[12px] border">
           @for (item of notes(); track item.id) {
-            <li [attr.data-testid]="'note-item-' + item.id">
-              <button type="button" class="flex w-full items-start gap-2.5 px-5 py-2.5 text-left" (click)="openNote(item.id)">
+            <li [attr.data-testid]="'note-item-' + item.id" class="flex items-center gap-2 px-5 py-2.5">
+              <button type="button" class="flex min-w-0 flex-1 items-start gap-2.5 text-left" (click)="openNote(item.id)">
                 <span class="min-w-0 flex-1">
                   <span class="block text-[16px] font-medium">{{ titleOf(item.text) }}</span>
                 </span>
               </button>
+
+              @if (pendingDeleteId() === item.id) {
+                <div class="flex shrink-0 items-center gap-2" [attr.data-testid]="'delete-confirm-' + item.id">
+                  <span class="text-[12px]" [style.color]="brand.neutralColor">Delete this note? This cannot be undone.</span>
+                  <button
+                    uiButton
+                    variant="danger"
+                    size="sm"
+                    type="button"
+                    [attr.data-testid]="'confirm-delete-btn-' + item.id"
+                    (click)="confirmDelete(item.id)"
+                  >
+                    Delete
+                  </button>
+                  <button
+                    uiButton
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    [attr.data-testid]="'cancel-delete-btn-' + item.id"
+                    (click)="cancelDelete()"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              } @else {
+                <button
+                  uiButton
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  class="shrink-0 gap-2"
+                  [attr.data-testid]="'delete-note-btn-' + item.id"
+                  (click)="requestDelete(item.id)"
+                >
+                  <ui-icon name="Trash" class="h-4 w-4" aria-hidden="true"></ui-icon>
+                  Delete
+                </button>
+              }
             </li>
           }
         </ul>
@@ -122,6 +161,7 @@ export default class Screen extends ScreenBase {
   composerOpen = signal(false);
   blankAttempt = signal(false);
   savedId = signal<string | null>(null);
+  pendingDeleteId = signal<string | null>(null);
 
   titleOf(text: string): string {
     const firstLine = text.split("\n").find((l) => l.trim().length > 0);
@@ -179,5 +219,20 @@ export default class Screen extends ScreenBase {
   openNote(id: string): void {
     this.store.select(id);
     this.navigate("note-detail");
+  }
+
+  // AC-008: delete is a two-step action, so a note is not lost by one accidental click.
+  requestDelete(id: string): void {
+    this.pendingDeleteId.set(id);
+  }
+
+  cancelDelete(): void {
+    this.pendingDeleteId.set(null);
+  }
+
+  // AC-007: once confirmed, the note is removed from storage and the list, with no backup.
+  confirmDelete(id: string): void {
+    this.store.deleteNote(id);
+    this.pendingDeleteId.set(null);
   }
 }

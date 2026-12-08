@@ -190,6 +190,63 @@ describe("Notes screen", () => {
     expect(list.textContent).not.toContain("Gone when cleared");
   });
 
+  it("[AC-008] asks for confirmation before deleting a note from the list", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+    const store = TestBed.inject(NotesStore);
+    const note = store.addNote("Delete me")!;
+    await fixture.whenStable();
+
+    expect(
+      fixture.nativeElement.querySelector(`[data-testid="delete-confirm-${note.id}"]`),
+    ).toBeFalsy();
+
+    fixture.nativeElement.querySelector(`[data-testid="delete-note-btn-${note.id}"]`).click();
+    await fixture.whenStable();
+
+    expect(
+      fixture.nativeElement.querySelector(`[data-testid="delete-confirm-${note.id}"]`),
+    ).toBeTruthy();
+    expect(store.getNote(note.id)).toBeTruthy();
+  });
+
+  it("[AC-008] cancelling the delete confirmation keeps the note in the list", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+    const store = TestBed.inject(NotesStore);
+    const note = store.addNote("Keep me")!;
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector(`[data-testid="delete-note-btn-${note.id}"]`).click();
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector(`[data-testid="cancel-delete-btn-${note.id}"]`).click();
+    await fixture.whenStable();
+
+    expect(
+      fixture.nativeElement.querySelector(`[data-testid="delete-confirm-${note.id}"]`),
+    ).toBeFalsy();
+    const list = fixture.nativeElement.querySelector('[data-testid="notes-list"]');
+    expect(list.textContent).toContain("Keep me");
+  });
+
+  it("[AC-007] confirming the delete removes the note from the list and storage, with no way to get it back", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+    const store = TestBed.inject(NotesStore);
+    const note = store.addNote("Gone for good")!;
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector(`[data-testid="delete-note-btn-${note.id}"]`).click();
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector(`[data-testid="confirm-delete-btn-${note.id}"]`).click();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector(`[data-testid="note-item-${note.id}"]`)).toBeFalsy();
+    expect(store.getNote(note.id)).toBeUndefined();
+    const stored = JSON.parse(localStorage.getItem("notes-app:notes")!);
+    expect(stored.some((n: { id: string }) => n.id === note.id)).toBe(false);
+  });
+
   it("[AC-027] shows no payment, subscription or billing prompt while creating, viewing or searching notes", async () => {
     const fixture = setup();
     await fixture.whenStable();
