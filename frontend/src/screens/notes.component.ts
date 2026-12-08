@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 
 import { ScreenBase } from "@/lib/screen-base";
-import { NotesStore } from "@/lib/notes-store";
+import { NotesStore, previewOf } from "@/lib/notes-store";
 import { UI_KIT } from "@/lib/ui";
 
 const template = `
@@ -97,6 +97,20 @@ const template = `
               <button type="button" class="flex min-w-0 flex-1 items-start gap-2.5 text-left" (click)="openNote(item.id)">
                 <span class="min-w-0 flex-1">
                   <span class="block text-[16px] font-medium">{{ titleOf(item.text) }}</span>
+                  <span
+                    class="block truncate text-[13px]"
+                    [style.color]="brand.neutralColor"
+                    [attr.data-testid]="'note-preview-' + item.id"
+                  >
+                    {{ previewOf(item.text) }}
+                  </span>
+                  <span
+                    class="block text-[11px]"
+                    [style.color]="brand.neutralColor"
+                    [attr.data-testid]="'note-updated-' + item.id"
+                  >
+                    Last edited {{ lastEditedLabel(item.updatedAt) }}
+                  </span>
                 </span>
               </button>
 
@@ -166,6 +180,17 @@ export default class Screen extends ScreenBase {
   titleOf(text: string): string {
     const firstLine = text.split("\n").find((l) => l.trim().length > 0);
     return firstLine ? firstLine.trim() : "Untitled note";
+  }
+
+  // AC-012/AC-013: a truncated preview of the note's text, for the list entry only;
+  // the note's stored text is untouched and shown in full when the note is opened.
+  previewOf(text: string): string {
+    return previewOf(text);
+  }
+
+  // AC-012: the note's last-edited time, shown next to its preview in the list.
+  lastEditedLabel(updatedAt: string): string {
+    return new Date(updatedAt).toLocaleString();
   }
 
   toggleComposer(): void {

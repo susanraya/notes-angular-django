@@ -4,6 +4,21 @@ import { loadNotes, saveNotes, type Note } from "@/lib/notes-storage";
 
 export type { Note };
 
+/** AC-013: the preview area's character budget before a note's text is truncated. */
+export const NOTE_PREVIEW_LIMIT = 140;
+
+/**
+ * AC-012/AC-013: a single-line, whitespace-collapsed preview of a note's text, cut
+ * short with an ellipsis once it is longer than the preview area. The full text is
+ * never altered in storage: it is still available in full by opening the note.
+ */
+export function previewOf(text: string, limit: number = NOTE_PREVIEW_LIMIT): string {
+  const normalized = text.trim().replace(/\s+/g, " ");
+  if (!normalized) return "";
+  if (normalized.length <= limit) return normalized;
+  return `${normalized.slice(0, limit).trimEnd()}…`;
+}
+
 /**
  * Holds every note for the lifetime of the app, and persists them through
  * notes-storage.ts: this browser's localStorage on this device, with no server

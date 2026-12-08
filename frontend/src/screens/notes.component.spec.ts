@@ -314,6 +314,49 @@ describe("Notes screen", () => {
     expect(list.querySelector("li").textContent).toContain(`Note number ${count - 1}`);
   });
 
+  it("[AC-012] shows a text preview and the last-edited time for a note entry", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+    const store = TestBed.inject(NotesStore);
+    const note = store.addNote("Pick up the dry cleaning")!;
+    await fixture.whenStable();
+
+    const preview = fixture.nativeElement.querySelector(`[data-testid="note-preview-${note.id}"]`);
+    const updated = fixture.nativeElement.querySelector(`[data-testid="note-updated-${note.id}"]`);
+
+    expect(preview.textContent).toContain("Pick up the dry cleaning");
+    expect(updated.textContent).toContain("Last edited");
+    expect(updated.textContent).toContain(new Date(note.updatedAt).toLocaleString());
+  });
+
+  it("[AC-013] truncates a preview longer than the preview area, while keeping the full text available by opening the note", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+    const store = TestBed.inject(NotesStore);
+    const longText = "A".repeat(200);
+    const note = store.addNote(longText)!;
+    await fixture.whenStable();
+
+    const preview = fixture.nativeElement.querySelector(`[data-testid="note-preview-${note.id}"]`);
+    expect((preview.textContent as string).trim().length).toBeLessThan(longText.length);
+    expect(preview.textContent).toContain("…");
+
+    // The note's stored text, which the note is opened to read, is untouched.
+    expect(store.getNote(note.id)!.text).toBe(longText);
+  });
+
+  it("[AC-013] does not truncate a preview that fits within the preview area", async () => {
+    const fixture = setup();
+    await fixture.whenStable();
+    const store = TestBed.inject(NotesStore);
+    const note = store.addNote("Short note")!;
+    await fixture.whenStable();
+
+    const preview = fixture.nativeElement.querySelector(`[data-testid="note-preview-${note.id}"]`);
+    expect(preview.textContent.trim()).toBe("Short note");
+    expect(preview.textContent).not.toContain("…");
+  });
+
   it("[AC-027] shows no payment, subscription or billing prompt while creating, viewing or searching notes", async () => {
     const fixture = setup();
     await fixture.whenStable();

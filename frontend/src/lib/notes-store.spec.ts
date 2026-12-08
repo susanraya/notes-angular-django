@@ -1,7 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { vi } from "vitest";
 
-import { NotesStore } from "./notes-store";
+import { NOTE_PREVIEW_LIMIT, NotesStore, previewOf } from "./notes-store";
 
 describe("NotesStore", () => {
   function setup(): NotesStore {
@@ -41,6 +41,19 @@ describe("NotesStore", () => {
     expect(store.notes()[0].text).toBe("First note, edited");
 
     vi.useRealTimers();
+  });
+
+  it("[AC-013] previewOf leaves short text untouched", () => {
+    expect(previewOf("Short note")).toBe("Short note");
+  });
+
+  it("[AC-013] previewOf truncates text longer than the preview area and marks it with an ellipsis", () => {
+    const longText = "B".repeat(NOTE_PREVIEW_LIMIT + 50);
+
+    const preview = previewOf(longText);
+
+    expect(preview.length).toBeLessThanOrEqual(NOTE_PREVIEW_LIMIT + 1);
+    expect(preview.endsWith("…")).toBe(true);
   });
 
   it("declines to update, and leaves the note untouched, when the new text is blank", () => {
